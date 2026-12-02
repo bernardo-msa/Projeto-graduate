@@ -1,0 +1,6 @@
+/* Camada visual CInCoders. Mantida separada dos estilos legados do Graduate.
+   A migração dos componentes é incremental; não substituir styles.css nesta etapa. */
+@layer cinnamon-theme, cinnamon-base, cinnamon-components, cinnamon-utilities, theme, base, components, utilities;
+
+@import "tailwindcss";
+@import "@cincoders/cinnamon/cinnamon.css";

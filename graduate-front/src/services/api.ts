@@ -1,16 +1,23 @@
 import { useCallback } from 'react';
 import { useAuth } from 'react-oidc-context';
 import { env } from '../config/env';
+import { unwrapApiResponse } from './response';
 
 export type ApiRequest = <T>(path: string, options?: RequestInit) => Promise<T>;
 
 async function serverError(response: Response): Promise<string> {
   try {
     const data: unknown = await response.json();
-    if (typeof data === 'object' && data !== null && 'message' in data) {
-      const message = (data as { message: unknown }).message;
-      if (typeof message === 'string') return message;
-      if (Array.isArray(message)) return message.join('; ');
+    if (typeof data === 'object' && data !== null) {
+      // Problem Details dos CInCoders; mantém suporte ao formato NestJS legado.
+      if ('detail' in data && typeof data.detail === 'string' && data.detail) {
+        return data.detail;
+      }
+      if ('message' in data) {
+        const message = (data as { message: unknown }).message;
+        if (typeof message === 'string') return message;
+        if (Array.isArray(message)) return message.join('; ');
+      }
     }
   } catch { /* resposta não JSON */ }
   return `A API respondeu HTTP ${response.status}`;
@@ -30,7 +37,10 @@ export function useApi(): ApiRequest {
       headers: { 'Authorization': `Bearer ${accessToken}`, ...options.headers },
     });
     if (!response.ok) throw new Error(await serverError(response));
-    return response.json() as Promise<T>;
+    // 204/205 não têm corpo JSON; não tentamos fazer parse de uma resposta vazia.
+    if (response.status === 204 || response.status === 205) return undefined as T;
+    const body: unknown = await response.json();
+    return unwrapApiResponse<T>(body);
   }, [token, expired, signinSilent]);
 }
 

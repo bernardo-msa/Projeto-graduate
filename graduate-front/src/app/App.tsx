@@ -1,6 +1,7 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuth } from 'react-oidc-context';
 import { Layout } from '../components/Layout';
+import { ErrorBoundary } from '../components/ErrorBoundary';
 import { PainelPage } from '../modules/painel/PainelPage';
 import { AlunosPage } from '../modules/alunos/AlunosPage';
 import { CursosPage } from '../modules/cursos/CursosPage';
@@ -16,6 +17,12 @@ function rolesFromAccessToken(token?: string): string[] {
     const data = JSON.parse(atob(base64)) as { realm_access?: { roles?: string[] } };
     return data.realm_access?.roles ?? [];
   } catch { return []; }
+}
+
+/** Falhas de uma página não devem inutilizar o prontuário inteiro. */
+function RouteErrorBoundary() {
+  const location = useLocation();
+  return <ErrorBoundary label="rota" resetKey={location.pathname}><Outlet /></ErrorBoundary>;
 }
 
 function AuthenticatedApp() {
@@ -34,13 +41,13 @@ function AuthenticatedApp() {
   if (!roles.includes('NEAP') && !roles.includes('ADMIN')) {
     return <div className="login-screen">Seu perfil não tem acesso ao NEAP. <button onClick={() => void auth.signoutRedirect()}>Sair</button></div>;
   }
-  return <BrowserRouter><Routes><Route element={<Layout />}>
+  return <BrowserRouter><Routes><Route element={<Layout />}><Route element={<RouteErrorBoundary />}>
     <Route path="/" element={<PainelPage />} />
     <Route path="/alunos" element={<AlunosPage />} />
     <Route path="/disciplinas" element={<DisciplinasPage />} />
     <Route path="/cursos" element={<CursosPage />} />
     <Route path="/ep" element={<EpPage />} />
     <Route path="*" element={<Navigate to="/" replace />} />
-  </Route></Routes></BrowserRouter>;
+  </Route></Route></Routes></BrowserRouter>;
 }
 export default function App() { return <AuthenticatedApp />; }
