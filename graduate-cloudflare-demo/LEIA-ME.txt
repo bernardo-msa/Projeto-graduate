@@ -1,0 +1,54 @@
+GRADUATE — INICIALIZAÇÃO AUTOMÁTICA DA DEMONSTRAÇÃO PÚBLICA
+===========================================================
+
+Não é hospedagem em VPS. A aplicação continua no seu Ubuntu, acessível
+temporariamente via Cloudflare Quick Tunnel. Use SOMENTE dados fictícios.
+
+REQUISITOS (já instalados no tutorial anterior):
+Docker, Python 3, Node/npm, Nginx, cloudflared, curl e ss.
+O banco já deve existir como contêiner graduate-mvp-postgres-1.
+O arquivo graduate-back/.env deve estar configurado.
+
+INSTALAÇÃO DO ZIP
+1. Abra um terminal na raiz do repositório graduate-mvp.
+2. Descompacte: unzip -o ~/Downloads/graduate-cloudflare-automatizado.zip -d .
+3. Se ainda houver serviços MANUAIS das tentativas anteriores em 3000/5173,
+   encerre os terminais do npm com Ctrl+C. Encerre também o cloudflared
+   manual antigo com Ctrl+C, para não expor URLs públicas duplicadas.
+
+INICIAR TUDO COM UM COMANDO
+  bash graduate-cloudflare-demo/iniciar-demo.sh
+
+O script irá:
+- Solicitar confirmação de que os dados do banco são fictícios.
+- Iniciar o PostgreSQL original se necessário (sem apagar os dados).
+- Iniciar o proxy Nginx privado na porta 8090.
+- Criar uma URL HTTPS temporária de Quick Tunnel (se não houver sessão gerenciada).
+- Criar o Keycloak isolado de demonstração com credenciais temporárias.
+- Iniciar backend e compilar/iniciar frontend automaticamente.
+- Verificar a API e a página inicial localmente.
+- Mostrar URL, usuário e senha da conta de demonstração NO TERMINAL.
+
+PARA REUTILIZAR UM TÚNEL MANUAL QUE JÁ ESTÁ ABERTO
+  bash graduate-cloudflare-demo/iniciar-demo.sh --url https://SEU-NOME.trycloudflare.com
+Nesse modo, não cria novo cloudflared; você mantém o antigo aberto.
+
+VER NOVAMENTE URL E SENHA
+  bash graduate-cloudflare-demo/iniciar-demo.sh --status
+
+ENCERRAR TUDO QUE ESTE SCRIPT GERENCIA
+  bash graduate-cloudflare-demo/iniciar-demo.sh --parar
+
+IMPORTANTE:
+- Nunca faça captura/transmissão do terminal mostrando as senhas.
+- Não compartilhe a conta de administrador. O script imprime apenas a senha
+  do usuário de demonstração; credenciais administrativas ficam em arquivo
+  privado sob ${XDG_RUNTIME_DIR:-/tmp}/graduate-cloudflare-demo-UID/.
+- Mantenha o notebook ligado e sem suspensão enquanto o túnel estiver ativo.
+- Reiniciar o túnel pode mudar a URL pública.
+- A configuração NÃO modifica os arquivos versionados do Graduate.
+- A interrupção não apaga nem recria o PostgreSQL, só o Keycloak temporário.
+- Se surgir um erro, veja os arquivos backend.log, frontend.log e cloudflared.log
+  no diretório privado indicado pelo script.
+- A senha de demonstração aparece no terminal por solicitação do usuário,
+  mas não deve ser incluída em capturas ou mensagens.
