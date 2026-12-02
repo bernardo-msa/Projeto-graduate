@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import { useAuth } from 'react-oidc-context';
 import { env } from '../config/env';
+import { unwrapApiResponse } from './response';
 
 export type ApiRequest = <T>(path: string, options?: RequestInit) => Promise<T>;
 
@@ -36,7 +37,10 @@ export function useApi(): ApiRequest {
       headers: { 'Authorization': `Bearer ${accessToken}`, ...options.headers },
     });
     if (!response.ok) throw new Error(await serverError(response));
-    return response.json() as Promise<T>;
+    // 204/205 não têm corpo JSON; não tentamos fazer parse de uma resposta vazia.
+    if (response.status === 204 || response.status === 205) return undefined as T;
+    const body: unknown = await response.json();
+    return unwrapApiResponse<T>(body);
   }, [token, expired, signinSilent]);
 }
 
