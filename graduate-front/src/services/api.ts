@@ -7,10 +7,16 @@ export type ApiRequest = <T>(path: string, options?: RequestInit) => Promise<T>;
 async function serverError(response: Response): Promise<string> {
   try {
     const data: unknown = await response.json();
-    if (typeof data === 'object' && data !== null && 'message' in data) {
-      const message = (data as { message: unknown }).message;
-      if (typeof message === 'string') return message;
-      if (Array.isArray(message)) return message.join('; ');
+    if (typeof data === 'object' && data !== null) {
+      // Problem Details dos CInCoders; mantém suporte ao formato NestJS legado.
+      if ('detail' in data && typeof data.detail === 'string' && data.detail) {
+        return data.detail;
+      }
+      if ('message' in data) {
+        const message = (data as { message: unknown }).message;
+        if (typeof message === 'string') return message;
+        if (Array.isArray(message)) return message.join('; ');
+      }
     }
   } catch { /* resposta não JSON */ }
   return `A API respondeu HTTP ${response.status}`;

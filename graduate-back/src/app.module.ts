@@ -1,8 +1,9 @@
 import { Module } from '@nestjs/common';
-import { APP_GUARD, APP_PIPE } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD, APP_PIPE } from '@nestjs/core';
 import { ConfigModule } from '@nestjs/config';
 import { ZodValidationPipe } from 'nestjs-zod';
 import { KeycloakGuard } from './auth/keycloak.guard';
+import { GraduateHttpExceptionFilter } from './common/filters/http-exception.filter';
 import { validateEnv } from './config/env.validation';
 import swaggerConfig from './config/swagger.config';
 import { PrismaModule } from './database/prisma.module';
@@ -21,6 +22,7 @@ import { PainelModule } from './modules/painel/painel.module';
     PrismaModule, AlunosModule, CursosModule, DisciplinasModule, PainelModule,
   ],
   providers: [
+    { provide: APP_FILTER, useClass: GraduateHttpExceptionFilter },
     { provide: APP_GUARD, useClass: KeycloakGuard },
     { provide: APP_PIPE, useClass: ZodValidationPipe },
   ],
