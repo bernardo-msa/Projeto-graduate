@@ -1,0 +1,76 @@
+# Deploy de demonstração do Graduate (Sprint 4).
+# Separado do compose.yml de desenvolvimento: não altera o ambiente local.
+# Tudo é exposto por UMA porta (nginx), com frontend, API e Keycloak na mesma origem:
+#   /                  -> React (build estático)
+#   /graduate/api/v1   -> NestJS
+#   /auth              -> Keycloak
+# Não execute diretamente: use deploy/deploy.sh, que gera deploy/.gerado/deploy.env.
+name: graduate-deploy
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: graduate
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?rode deploy/deploy.sh}
+      POSTGRES_DB: graduate
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U graduate -d graduate"]
+      interval: 5s
+      retries: 20
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    restart: unless-stopped
+    # Sem volume: a cada deploy o realm é reimportado com a URL pública atual.
+    command: start-dev --import-realm
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?rode deploy/deploy.sh}
+      KC_HTTP_RELATIVE_PATH: /auth
+      KC_HOSTNAME: ${PUBLIC_URL:?rode deploy/deploy.sh}/auth
+      KC_PROXY_HEADERS: xforwarded
+    volumes:
+      - ./.gerado/graduate-realm.json:/opt/keycloak/data/import/graduate-realm.json:ro
+
+  backend:
+    build: ../graduate-back
+    restart: unless-stopped
+    environment:
+      PORT: 3000
+      DATABASE_URL: postgresql://graduate:${POSTGRES_PASSWORD}@postgres:5432/graduate?schema=public
+      KEYCLOAK_ISSUER: ${PUBLIC_URL}/auth/realms/graduate
+      KEYCLOAK_JWKS_URL: http://keycloak:8080/auth/realms/graduate/protocol/openid-connect/certs
+      KEYCLOAK_AUDIENCE: graduate-api
+      FRONTEND_ORIGIN: ${PUBLIC_URL}
+    # Build de produção (nest build + node dist), não o modo --watch.
+    command: sh -c "npx prisma db push --skip-generate && npm run db:seed && npm run build && npm start"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  web:
+    build:
+      context: ../graduate-front
+      dockerfile: Dockerfile.deploy
+      args:
+        VITE_API_URL: ${PUBLIC_URL}/graduate/api/v1
+        VITE_KEYCLOAK_URL: ${PUBLIC_URL}/auth
+        VITE_KEYCLOAK_REALM: graduate
+        VITE_KEYCLOAK_CLIENT_ID: graduate-front
+    restart: unless-stopped
+    environment:
+      PUBLIC_HOST: ${PUBLIC_HOST:?rode deploy/deploy.sh}
+    volumes:
+      - ./nginx.conf.template:/etc/nginx/templates/default.conf.template:ro
+    ports:
+      - "127.0.0.1:${HOST_PORT:-8088}:80"
+    depends_on:
+      - backend
+      - keycloak
+
+volumes:
+  pgdata:
