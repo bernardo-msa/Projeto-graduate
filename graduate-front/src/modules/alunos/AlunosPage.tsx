@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { toast } from '@cincoders/cinnamon';
 import { Feedback } from '../../components/Feedback';
 import { Status } from '../../components/Status';
 import { useAsync } from '../../hooks/useAsync';
@@ -44,8 +45,8 @@ export function AlunosPage() {
       <td><Status value={aluno.triagem.situacao}/></td><td><button className="btn small" onClick={() => setSelecionado(aluno.id)}>Prontuário</button></td></tr>)}</tbody></table>
       {data && total === 0 && <p className="muted padded">Nenhum aluno encontrado para os filtros atuais.</p>}</div>
     <p className="muted">{total} aluno(s) exibidos. Situações calculadas apenas com dados já cadastrados.</p>
-    {modal === 'novo' && <AlunoForm cursos={cursos.data ?? []} onClose={() => setModal(null)} onSaved={() => { setModal(null); void reload(); }} />}
-    {modal === 'csv' && <ImportarCsv cursos={cursos.data ?? []} onClose={() => setModal(null)} onSaved={() => { setModal(null); void reload(); }} />}
+    {modal === 'novo' && <AlunoForm cursos={cursos.data ?? []} onClose={() => setModal(null)} onSaved={() => { setModal(null); toast.success('Aluno cadastrado com sucesso.'); void reload(); }} />}
+    {modal === 'csv' && <ImportarCsv cursos={cursos.data ?? []} onClose={() => setModal(null)} onSaved={() => { setModal(null); toast.success('Importação concluída com sucesso.'); void reload(); }} />}
     {selecionado && <AlunoDetalhe id={selecionado} onClose={() => setSelecionado(null)} onChanged={() => void reload()} />}
   </>;
 }
