@@ -16,9 +16,18 @@ function servico() {
     aluno: { findUnique: vi.fn() },
     disciplina: { findUnique: vi.fn() },
     tentativa: { create: vi.fn() },
+    $transaction: vi.fn(),
   };
-  prisma.aluno.findUnique.mockResolvedValue({ id: 'aluno-1', cursoId: 'curso-1' });
-  prisma.disciplina.findUnique.mockResolvedValue({ id: DISCIPLINA_ID, cursoId: 'curso-1' });
+  prisma.aluno.findUnique.mockResolvedValue({
+    id: 'aluno-1', cursoId: 'curso-1', curso: { creditosTotais: 160 },
+    tentativas: [], creditosConcluidos: 0, cr: 0,
+  });
+  prisma.disciplina.findUnique.mockResolvedValue({ id: DISCIPLINA_ID, cursoId: 'curso-1', creditos: 4 });
+  // A versão atual persiste tentativa e indicadores do aluno em uma transação interativa.
+  prisma.$transaction.mockImplementation(async (callback) => callback({
+    tentativa: prisma.tentativa,
+    aluno: { update: vi.fn().mockResolvedValue({ id: 'aluno-1' }) },
+  }));
   return { service: new AlunosService(prisma as unknown as PrismaService), prisma };
 }
 

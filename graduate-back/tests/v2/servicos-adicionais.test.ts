@@ -18,6 +18,11 @@ function make() {
     atendimento: { create: vi.fn() },
     $transaction: vi.fn(),
   };
+  // Mocks compartilham as operações reais utilizadas na transação interativa.
+  p.aluno.findMany.mockResolvedValue([]);
+  p.$transaction.mockImplementation(async (arg) => typeof arg === 'function'
+    ? arg({ tentativa: p.tentativa, aluno: { update: vi.fn().mockResolvedValue({ id: 'a1' }) } })
+    : []);
   return { s: new AlunosService(p as unknown as PrismaService), p };
 }
 function fixture(id: string, tentativas: any[] = []) {
@@ -41,30 +46,42 @@ describe('v2: cadastro e tentativas - ramos de persistência', () => {
   });
   it('rejeita disciplina inexistente', async () => {
     const { s, p } = make();
-    p.aluno.findUnique.mockResolvedValue({ id: 'a1', cursoId: C });
+    p.aluno.findUnique.mockResolvedValue({
+      id: 'a1', cursoId: C, curso: { creditosTotais: 160 },
+      tentativas: [], creditosConcluidos: 12, cr: 7,
+    });
     p.disciplina.findUnique.mockResolvedValue(null);
     await expect(s.registrarTentativa('a1', tentativa)).rejects.toThrow(BadRequestException);
     expect(p.tentativa.create).not.toHaveBeenCalled();
   });
   it.each(['REPROVADO_NOTA', 'REPROVADO_FALTA'])('exige nota em %s', async (situacao) => {
     const { s, p } = make();
-    p.aluno.findUnique.mockResolvedValue({ id: 'a1', cursoId: C });
-    p.disciplina.findUnique.mockResolvedValue({ id: D, cursoId: C });
+    p.aluno.findUnique.mockResolvedValue({
+      id: 'a1', cursoId: C, curso: { creditosTotais: 160 },
+      tentativas: [], creditosConcluidos: 12, cr: 7,
+    });
+    p.disciplina.findUnique.mockResolvedValue({ id: D, cursoId: C, creditos: 4 });
     await expect(s.registrarTentativa('a1', { ...tentativa, situacao: situacao as typeof tentativa.situacao, nota: null })).rejects.toThrow('Informe a nota');
     expect(p.tentativa.create).not.toHaveBeenCalled();
   });
   it('aceita TRANCADO sem nota e frequência', async () => {
     const { s, p } = make();
-    p.aluno.findUnique.mockResolvedValue({ id: 'a1', cursoId: C });
-    p.disciplina.findUnique.mockResolvedValue({ id: D, cursoId: C });
+    p.aluno.findUnique.mockResolvedValue({
+      id: 'a1', cursoId: C, curso: { creditosTotais: 160 },
+      tentativas: [], creditosConcluidos: 12, cr: 7,
+    });
+    p.disciplina.findUnique.mockResolvedValue({ id: D, cursoId: C, creditos: 4 });
     p.tentativa.create.mockResolvedValue({ id: 't1' });
     await s.registrarTentativa('a1', { ...tentativa, situacao: 'TRANCADO', nota: null, frequencia: null });
     expect(p.tentativa.create).toHaveBeenCalledWith({ data: expect.objectContaining({ nota: null, frequencia: null }) });
   });
   it('aceita nota zero sem inferir situação automaticamente', async () => {
     const { s, p } = make();
-    p.aluno.findUnique.mockResolvedValue({ id: 'a1', cursoId: C });
-    p.disciplina.findUnique.mockResolvedValue({ id: D, cursoId: C });
+    p.aluno.findUnique.mockResolvedValue({
+      id: 'a1', cursoId: C, curso: { creditosTotais: 160 },
+      tentativas: [], creditosConcluidos: 12, cr: 7,
+    });
+    p.disciplina.findUnique.mockResolvedValue({ id: D, cursoId: C, creditos: 4 });
     p.tentativa.create.mockResolvedValue({ id: 't1' });
     await s.registrarTentativa('a1', { ...tentativa, nota: 0, frequencia: 0, situacao: 'APROVADO' });
     expect(p.tentativa.create).toHaveBeenCalledWith({ data: expect.objectContaining({ nota: 0, frequencia: 0, situacao: 'APROVADO' }) });
@@ -72,8 +89,11 @@ describe('v2: cadastro e tentativas - ramos de persistência', () => {
   it('repropaga erro desconhecido do Prisma em tentativa', async () => {
     const { s, p } = make();
     const erro = new Error('falha');
-    p.aluno.findUnique.mockResolvedValue({ id: 'a1', cursoId: C });
-    p.disciplina.findUnique.mockResolvedValue({ id: D, cursoId: C });
+    p.aluno.findUnique.mockResolvedValue({
+      id: 'a1', cursoId: C, curso: { creditosTotais: 160 },
+      tentativas: [], creditosConcluidos: 12, cr: 7,
+    });
+    p.disciplina.findUnique.mockResolvedValue({ id: D, cursoId: C, creditos: 4 });
     p.tentativa.create.mockRejectedValue(erro);
     await expect(s.registrarTentativa('a1', tentativa)).rejects.toBe(erro);
   });
@@ -162,5 +182,26 @@ describe('v2: acompanhamento e importação em lote', () => {
     p.aluno.create.mockReturnValue({ prismaPromise: true });
     p.$transaction.mockRejectedValue(error);
     await expect(s.importar([dto])).rejects.toBe(error);
+  });
+});
+
+
+describe('regressão: novo fluxo de importação (consulta prévia)', () => {
+  it('rejeita matrícula já existente antes de criar registros, sem executar transação', async () => {
+    const { s, p } = make();
+    p.curso.findMany.mockResolvedValue([{ id: C, creditosTotais: 160 }]);
+    p.aluno.findMany.mockResolvedValue([{ matricula: dto.matricula }]);
+    await expect(s.importar([dto])).rejects.toThrow(ConflictException);
+    expect(p.$transaction).not.toHaveBeenCalled();
+    expect(p.aluno.create).not.toHaveBeenCalled();
+  });
+  it('consulta todas as matrículas do lote em uma única consulta', async () => {
+    const { s, p } = make();
+    p.curso.findMany.mockResolvedValue([{ id: C, creditosTotais: 160 }]);
+    await s.importar([dto, { ...dto, matricula: 'EFGH' }]);
+    expect(p.aluno.findMany).toHaveBeenCalledWith({
+      where: { matricula: { in: ['ABCD', 'EFGH'] } },
+      select: { matricula: true },
+    });
   });
 });
