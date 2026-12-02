@@ -12,9 +12,11 @@ export type AlunoCompleto = Prisma.AlunoGetPayload<{
 type TentativaAluno = AlunoCompleto['tentativas'][number];
 
 interface ReprovacaoPorDisciplina {
+  disciplinaId: string;
   codigo: string;
   nome: string;
   obrigatoria: boolean;
+  superada: boolean;
   quantidadeReprovacoes: number;
   tentativas: {
     periodo: string;
@@ -22,10 +24,15 @@ interface ReprovacaoPorDisciplina {
   }[];
 }
 
-// Identifica as tentativas que resultaram em reprovação.
-function obterReprovacoes(
-  tentativas: TentativaAluno[],
-): TentativaAluno[] {
+function obterDisciplinasAprovadas(tentativas: TentativaAluno[]): Set<string> {
+  return new Set(
+    tentativas
+      .filter((tentativa) => tentativa.situacao === 'APROVADO')
+      .map((tentativa) => tentativa.disciplinaId),
+  );
+}
+
+function obterReprovacoes(tentativas: TentativaAluno[]): TentativaAluno[] {
   return tentativas.filter(
     (tentativa) =>
       tentativa.situacao === 'REPROVADO_NOTA' ||
@@ -33,14 +40,11 @@ function obterReprovacoes(
   );
 }
 
-// Agrupa as reprovações por disciplina.
 function agruparReprovacoes(
   reprovadas: TentativaAluno[],
+  disciplinasAprovadas: Set<string>,
 ): ReprovacaoPorDisciplina[] {
-  const reprovacoesPorDisciplina = new Map<
-    string,
-    ReprovacaoPorDisciplina
-  >();
+  const reprovacoesPorDisciplina = new Map<string, ReprovacaoPorDisciplina>();
 
   for (const tentativa of reprovadas) {
     const disciplina = tentativa.disciplina;
@@ -48,18 +52,18 @@ function agruparReprovacoes(
 
     if (!reprovacoesPorDisciplina.has(id)) {
       reprovacoesPorDisciplina.set(id, {
+        disciplinaId: id,
         codigo: disciplina.codigo,
         nome: disciplina.nome,
         obrigatoria: disciplina.obrigatoria,
+        superada: disciplinasAprovadas.has(id),
         quantidadeReprovacoes: 0,
         tentativas: [],
       });
     }
 
     const registro = reprovacoesPorDisciplina.get(id)!;
-
     registro.quantidadeReprovacoes++;
-
     registro.tentativas.push({
       periodo: tentativa.periodo,
       situacao: tentativa.situacao,
@@ -69,18 +73,17 @@ function agruparReprovacoes(
   return [...reprovacoesPorDisciplina.values()];
 }
 
-// Verifica se existe repetência em disciplina obrigatória.
 function possuiRepetenciaObrigatoria(
   reprovacoes: ReprovacaoPorDisciplina[],
 ): boolean {
   return reprovacoes.some(
     (disciplina) =>
       disciplina.obrigatoria &&
+      !disciplina.superada &&
       disciplina.quantidadeReprovacoes >= 2,
   );
 }
 
-// Classifica a situação acadêmica preliminar.
 function classificarSituacao(
   repetencia: boolean,
   totalReprovacoes: number,
@@ -96,18 +99,13 @@ function classificarSituacao(
   return 'REGULAR';
 }
 
-// Calcula os créditos que faltam para integralização.
 function calcularCreditosPendentes(
   creditosTotais: number,
   creditosConcluidos: number,
 ): number {
-  return Math.max(
-    0,
-    creditosTotais - creditosConcluidos,
-  );
+  return Math.max(0, creditosTotais - creditosConcluidos);
 }
 
-// Calcula o percentual de integralização curricular.
 function calcularPercentualConcluido(
   creditosTotais: number,
   creditosConcluidos: number,
@@ -116,34 +114,18 @@ function calcularPercentualConcluido(
     return 0;
   }
 
-  return (
-    Math.round(
-      (creditosConcluidos / creditosTotais) * 1000,
-    ) / 10
-  );
+  return Math.round((creditosConcluidos / creditosTotais) * 1000) / 10;
 }
 
-// ATENÇÃO: isto é uma TRIAGEM, não um parecer regulamentar
-// nem uma decisão do NEAP.
-//
-// Apenas a repetência em componente obrigatório pode ser
-// identificada com segurança a partir dos dados cadastrados.
-//
-// Os demais critérios exigem histórico acadêmico completo.
-
 export function triagem(aluno: AlunoCompleto) {
+  const disciplinasAprovadas = obterDisciplinasAprovadas(aluno.tentativas);
   const reprovadas = obterReprovacoes(aluno.tentativas);
-
-  const detalhesReprovacoes =
-    agruparReprovacoes(reprovadas);
-
-  const repetencia =
-    possuiRepetenciaObrigatoria(detalhesReprovacoes);
-
-  const situacao = classificarSituacao(
-    repetencia,
-    reprovadas.length,
+  const detalhesReprovacoes = agruparReprovacoes(
+    reprovadas,
+    disciplinasAprovadas,
   );
+  const repetencia = possuiRepetenciaObrigatoria(detalhesReprovacoes);
+  const situacao = classificarSituacao(repetencia, reprovadas.length);
 
   const creditosPendentes = calcularCreditosPendentes(
     aluno.curso.creditosTotais,
