@@ -1,0 +1,57 @@
+name: Graduate CI
+
+on:
+  pull_request:
+    paths:
+      - 'graduate-back/**'
+      - 'graduate-front/**'
+      - '.github/workflows/graduate-ci.yml'
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend (Prisma, testes e build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: graduate-back
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: graduate-back/package-lock.json
+      - run: npm ci
+      - run: npm run prisma:generate
+      - run: npx vitest run tests/v2
+      - run: npm run build
+      - run: npm audit --omit=dev --audit-level=high
+
+  frontend:
+    name: Frontend (testes, build e segurança)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: graduate-front
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: graduate-front/package-lock.json
+      - run: npm ci
+      - run: npm test
+      # Apenas valores de demonstração, usados na compilação (não segredos).
+      - run: npm run build
+        env:
+          VITE_API_URL: http://localhost:3000/graduate/api/v1
+          VITE_KEYCLOAK_URL: http://localhost:8080
+          VITE_KEYCLOAK_REALM: graduate
+          VITE_KEYCLOAK_CLIENT_ID: graduate-front
+      - run: npm audit --omit=dev --audit-level=high
