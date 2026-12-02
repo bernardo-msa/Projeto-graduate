@@ -1,8 +1,8 @@
 # Graduate — MVP de Acompanhamento Acadêmico / NEAP
 
-Projeto inicial para a disciplina de Desenvolvimento de Software. **Esta é uma implementação nova, inspirada nos padrões documentados dos CInCoders**, não uma cópia literal dos repositórios oficiais. O ambiente em que os arquivos foram preparados permitiu consultar as páginas de documentação, mas não clonar/instalar os repositórios e as dependências originais. Antes de integrar ao repositório da disciplina, compare os arquivos com o boilerplate gerado pelo script oficial.
+Projeto acadêmico da disciplina de Desenvolvimento de Software (CIn/UFPE), voltado ao acompanhamento acadêmico pelo NEAP. A aplicação usa NestJS, React/Vite, Prisma/PostgreSQL, Keycloak e componentes Cinnamon. A `main` foi comparada com os boilerplates oficiais dos CInCoders e recebeu adaptações arquiteturais progressivas (PR #12). Não é uma cópia integral dos starters.
 
-**Status:** código-fonte inicial entregue; dependências não instaladas e aplicação não executada/validada neste ambiente. Conforme solicitado, não foram escritos nem executados testes.
+**Status (02/12/2026):** aplicação executada localmente e integração Keycloak/backend/frontend/PostgreSQL verificada no fluxo de consulta de alunos; **154 testes backend aprovados** na última execução relatada pela equipe. Esta rodada adiciona testes de sessão/contrato frontend e uma pipeline GitHub Actions, cuja execução no GitHub ainda precisa ser verificada.
 
 ## O que já foi implementado
 
@@ -31,7 +31,7 @@ No terminal 2:
 ```bash
 cd graduate-back
 cp .env.example .env
-npm install
+npm ci
 npm run prisma:generate
 npm run db:push
 npm run db:seed
@@ -43,7 +43,7 @@ No terminal 3, a partir da raiz do projeto:
 ```bash
 cd graduate-front
 cp .env.example .env
-npm install
+npm ci
 npm run dev
 ```
 
@@ -51,16 +51,7 @@ Acesse **http://localhost:5173**. Clique em **Entrar com Keycloak**. Credenciais
 
 Outros endereços: API em `http://localhost:3000/graduate/api/v1`, health check público em `/graduate/api/v1/health`, Swagger em `http://localhost:3000/api/docs` (requisições acadêmicas exigem Bearer token), console Keycloak em `http://localhost:8080` (`admin` / `admin_dev` só para desenvolvimento).
 
-**Por que `db:push`?** É a forma mais simples de criar as tabelas no primeiro estudo, sem gerenciar migrations. Para um projeto compartilhado sério, façam migrations versionadas em vez de usar `db:push` repetidamente:
-
-```bash
-cd graduate-back
-npm run migration:generate
-# Nas máquinas da equipe, após commitar a pasta prisma/migrations:
-npm run migration:run
-```
-
-Não misturem criação e aplicação de migrations sem coordenar com o grupo.
+**Migrações:** a base existente ainda foi criada por `prisma db push`. Não execute `prisma migrate deploy` ou `migrate resolve` sobre dados existentes sem planejamento. Consulte `docs/BASELINE_PRISMA_SEGURA.md` para gerar uma baseline sem alterar o banco e validar sua aplicação com backup e banco descartável.
 
 ## Modo B — tudo com Docker Compose
 
@@ -70,7 +61,7 @@ Se preferir evitar instalar as dependências Node no computador:
 docker compose --profile app up --build
 ```
 
-Acesse `http://localhost:5173`. Este modo usa os Dockerfiles e popula a base com dados fictícios. Requer internet para baixar as imagens e dependências.
+Acesse `http://localhost:5173`. Este modo é **desenvolvimento local**: os Dockerfiles agora usam `npm ci` com os lockfiles, mas o Compose ainda executa `db push` e seed de dados fictícios. Requer internet para baixar imagens e dependências; não deve ser usado como implantação de produção.
 
 Para desligar:
 
@@ -107,9 +98,19 @@ graduate-mvp/
 └── docs/GUIA_COMPLETO.md            # Explicação didática, arquivo a arquivo
 ```
 
+## Testes e CI
+
+```bash
+# Raiz do projeto
+cd graduate-back && npm ci && npm run prisma:generate && npx vitest run tests/v2 && npm run build
+cd ../graduate-front && npm ci && npm test && npm run build
+```
+
+Há um workflow de CI em `.github/workflows/graduate-ci.yml` para executar testes, builds e auditoria de dependências a cada Pull Request. O job frontend usa testes com o runner nativo do Node 24. Os testes backend anteriormente executados pela equipe somaram 154 cenários; os testes frontend são complementares, não substitutos de E2E real.
+
 ## O que não foi implementado
 
-Integração real com SIGAA, cadastro automático de currículos e pré-requisitos, cálculo real do CR a partir de *todos* os históricos, médias e taxas institucionais completas, revisão/aprovação formal de EP, exportação/relatórios, logging e auditoria robusta, recuperação de falhas avançada, acessibilidade refinada, paginação de milhares de alunos, dashboards gráficos, CI/CD e testes automatizados. O MVP é para estudo em base fictícia, não para colocar dados reais de estudantes em produção.
+Integração real com SIGAA, cadastro automático de currículos e pré-requisitos, cálculo institucional completo do CR a partir de *todos* os históricos, revisão/aprovação formal de EP, relatórios institucionais, observabilidade de produção, paginação para grandes bases e automação end-to-end com banco e Keycloak reais na CI. O MVP é para estudo em base fictícia, **não** para colocar dados reais de estudantes em produção.
 
 ## Observações importantes
 
@@ -118,6 +119,10 @@ O protótipo HTML original continha elementos ilustrativos (por exemplo, número
 Os materiais enviados citam resoluções distintas para Estudos Planejados. É obrigatório conferir com o NEAP qual regulamento efetivamente se aplica antes de interpretar critérios automaticamente. Nenhuma regra foi considerada uma deliberação institucional.
 
 Nunca publique o arquivo `.env` com segredos, nem utilize o CSV fictício como informação institucional. Consulte `docs/GUIA_COMPLETO.md` antes de alterar código.
+
+## Migração CInCoders e correções finais
+
+Documentação das etapas em `docs/MIGRACAO_CINCODERS*` e `MIGRACAO_CINCODERS_ETAPA5.md`; auditoria final em `docs/AUDITORIA_CORRECOES_FINAIS.md`. As escolhas preservam o contrato existente do Graduate. A autorização por papel e as regras acadêmicas devem ser validadas pela equipe/NEAP antes de uso real.
 
 ## Documentações consultadas
 
