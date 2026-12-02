@@ -46,18 +46,21 @@ describe('Sprint 3 — lacunas de rastreabilidade da triagem (v2)', () => {
     });
   });
 
-  it('EP-10 / CA03, CA04: aprovação posterior não apaga as duas reprovações históricas', () => {
-    // Oráculo do comportamento atual, NÃO parecer regulamentar do NEAP.
+  it('EP-10 / CA03, CA04: aprovação posterior mantém histórico, mas suspende sinal atual de possível EP', () => {
+    // Regra introduzida pelo commit da equipe em 01/12/2026; requer validação de domínio pelo NEAP.
+    // Não tratar ATENCAO como parecer normativo: os registros históricos permanecem.
     const resultado = triagem(alunoCom([
       tentativa('2024.1', 'REPROVADO_NOTA'),
       tentativa('2024.2', 'REPROVADO_FALTA'),
       tentativa('2025.1', 'APROVADO'),
     ]));
 
-    expect(resultado.situacao).toBe('POSSIVEL_EP');
+    expect(resultado.situacao).toBe('ATENCAO');
+    expect(resultado.evidencias.duasReprovacoesMesmaDisciplina).toBe(false);
     expect(resultado.totalReprovacoes).toBe(2);
     expect(resultado.reprovacoesPorDisciplina).toHaveLength(1);
     expect(resultado.reprovacoesPorDisciplina[0].quantidadeReprovacoes).toBe(2);
+    expect(resultado.reprovacoesPorDisciplina[0].superada).toBe(true);
     expect(resultado.reprovacoesPorDisciplina[0].tentativas).toEqual([
       { periodo: '2024.1', situacao: 'REPROVADO_NOTA' },
       { periodo: '2024.2', situacao: 'REPROVADO_FALTA' },

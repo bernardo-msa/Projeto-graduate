@@ -32,10 +32,18 @@ function criarServicoCadastro() {
 
 function criarServicoTentativa() {
   const prisma = {
-    aluno: { findUnique: vi.fn().mockResolvedValue({ id: 'aluno-1', cursoId: CURSO_ID }) },
-    disciplina: { findUnique: vi.fn().mockResolvedValue({ id: DISC_ID, cursoId: CURSO_ID }) },
+    aluno: { findUnique: vi.fn().mockResolvedValue({
+      id: 'aluno-1', cursoId: CURSO_ID, curso: { creditosTotais: 160 },
+      tentativas: [], creditosConcluidos: 0, cr: 0,
+    }) },
+    disciplina: { findUnique: vi.fn().mockResolvedValue({ id: DISC_ID, cursoId: CURSO_ID, creditos: 4 }) },
     tentativa: { create: vi.fn().mockResolvedValue({ id: 'tentativa-1' }) },
+    $transaction: vi.fn(),
   };
+  prisma.$transaction.mockImplementation(async (callback) => callback({
+    tentativa: prisma.tentativa,
+    aluno: { update: vi.fn().mockResolvedValue({ id: 'aluno-1' }) },
+  }));
   return { service: new AlunosService(prisma as unknown as PrismaService), prisma };
 }
 
