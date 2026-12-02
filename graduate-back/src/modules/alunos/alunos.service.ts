@@ -256,6 +256,7 @@ export class AlunosService {
     const vistos = new Set<string>();
     const cursos = await this.prisma.curso.findMany();
     const porId = new Map(cursos.map((c) => [c.id, c]));
+
     for (const dto of dtos) {
       const curso = porId.get(dto.cursoId);
       if (!curso) {
@@ -265,14 +266,29 @@ export class AlunosService {
       }
       if (dto.creditosConcluidos > curso.creditosTotais) {
         throw new BadRequestException(
-          `Créditos inválidos para ${dto.matricula}`,
+          `Créditos inválidos para matrícula ${dto.matricula}`,
         );
       }
       if (vistos.has(dto.matricula)) {
-        throw new BadRequestException("Matrícula repetida no arquivo");
+        throw new BadRequestException(
+          `Matrícula repetida na planilha: ${dto.matricula}`,
+        );
       }
       vistos.add(dto.matricula);
     }
+
+    const existentes = await this.prisma.aluno.findMany({
+      where: { matricula: { in: [...vistos] } },
+      select: { matricula: true },
+    });
+
+    if (existentes.length > 0) {
+      const lista = existentes.map((a) => a.matricula).join(', ');
+      throw new ConflictException(
+        `Matrículas já cadastradas no sistema: ${lista}. Nenhum registro foi importado.`,
+      );
+    }
+
     try {
       await this.prisma.$transaction(
         dtos.map((dto) =>
@@ -286,10 +302,10 @@ export class AlunosService {
     } catch (error) {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === "P2002"
+        error.code === 'P2002'
       ) {
         throw new ConflictException(
-          "Arquivo contém matrícula já cadastrada; nada foi importado",
+          'Arquivo contém matrícula já cadastrada; nada foi importado',
         );
       }
       throw error;
