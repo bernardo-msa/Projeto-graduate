@@ -3,6 +3,7 @@ import { APP_FILTER, APP_GUARD, APP_PIPE } from '@nestjs/core';
 import { ConfigModule } from '@nestjs/config';
 import { ZodValidationPipe } from 'nestjs-zod';
 import { KeycloakGuard } from './auth/keycloak.guard';
+import { RolesGuard } from './auth/roles.guard';
 import { GraduateHttpExceptionFilter } from './common/filters/http-exception.filter';
 import { validateEnv } from './config/env.validation';
 import swaggerConfig from './config/swagger.config';
@@ -24,6 +25,7 @@ import { PainelModule } from './modules/painel/painel.module';
   providers: [
     { provide: APP_FILTER, useClass: GraduateHttpExceptionFilter },
     { provide: APP_GUARD, useClass: KeycloakGuard },
+    { provide: APP_GUARD, useClass: RolesGuard },
     { provide: APP_PIPE, useClass: ZodValidationPipe },
   ],
 })

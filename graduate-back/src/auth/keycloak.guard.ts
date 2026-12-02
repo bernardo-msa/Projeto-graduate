@@ -1,13 +1,12 @@
 import {
-  CanActivate, ExecutionContext, Injectable, UnauthorizedException, ForbiddenException,
+  CanActivate, ExecutionContext, Injectable, UnauthorizedException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 import type { Request } from 'express';
 import { PUBLIC_ROUTE } from './public.decorator';
-import { ROLES_KEY } from './roles.decorator';
 
-// Segurança de verdade: valida assinatura, emissor, audiência e expiração do JWT.
+// Valida assinatura, emissor, audiência e expiração do JWT. A autorização é separada.
 @Injectable()
 export class KeycloakGuard implements CanActivate {
   private readonly issuer = process.env.KEYCLOAK_ISSUER!;
@@ -36,18 +35,13 @@ export class KeycloakGuard implements CanActivate {
         realm_access?: { roles?: string[] };
         preferred_username?: string;
       };
-      const roles = payload.realm_access?.roles ?? [];
-      const allowed = this.reflector.getAllAndOverride<string[]>(ROLES_KEY, [
-        context.getHandler(), context.getClass(),
-      ]) ?? ['NEAP', 'ADMIN'];
-      if (!allowed.some((role) => roles.includes(role))) {
-        throw new ForbiddenException('Perfil sem permissão no NEAP');
-      }
+      // Apenas autenticação: a autorização acontece no RolesGuard.
+      // O token já teve assinatura, issuer, audience e expiração validados.
+      (request as Request & { roles?: string[] }).roles = payload.realm_access?.roles ?? [];
       // O identificador para auditoria vem do token validado, nunca do formulário.
       (request as Request & { actor?: string }).actor = payload.preferred_username ?? payload.sub;
       return true;
     } catch (error) {
-      if (error instanceof ForbiddenException) throw error;
       throw new UnauthorizedException('Token inválido ou expirado');
     }
   }
