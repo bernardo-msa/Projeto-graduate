@@ -1,9 +1,11 @@
 import type { ReactNode } from 'react';
 import { AuthProvider } from 'react-oidc-context';
 import { env } from '../config/env';
+import { ErrorBoundary } from '../components/ErrorBoundary';
 
 export function AppProvider({ children }: { children: ReactNode }) {
   return (
+    <ErrorBoundary label="aplicação">
     <AuthProvider
       authority={`${env.keycloakUrl}/realms/${env.realm}`}
       client_id={env.clientId}
@@ -16,5 +18,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     >
       {children}
     </AuthProvider>
+    </ErrorBoundary>
   );
 }

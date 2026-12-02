@@ -3,6 +3,8 @@ import { APP_GUARD, APP_PIPE } from '@nestjs/core';
 import { ConfigModule } from '@nestjs/config';
 import { ZodValidationPipe } from 'nestjs-zod';
 import { KeycloakGuard } from './auth/keycloak.guard';
+import { validateEnv } from './config/env.validation';
+import swaggerConfig from './config/swagger.config';
 import { PrismaModule } from './database/prisma.module';
 import { AlunosModule } from './modules/alunos/alunos.module';
 import { CursosModule } from './modules/cursos/cursos.module';
@@ -11,12 +13,11 @@ import { PainelModule } from './modules/painel/painel.module';
 
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true, validate: (env) => {
-      for (const key of ['DATABASE_URL','KEYCLOAK_ISSUER','KEYCLOAK_AUDIENCE','FRONTEND_ORIGIN']) {
-        if (!env[key]) throw new Error(`Variável obrigatória ausente: ${key}`);
-      }
-      return env;
-    } }),
+    ConfigModule.forRoot({
+      isGlobal: true,
+      validate: validateEnv,
+      load: [swaggerConfig],
+    }),
     PrismaModule, AlunosModule, CursosModule, DisciplinasModule, PainelModule,
   ],
   providers: [
