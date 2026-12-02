@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { AuthProvider } from 'react-oidc-context';
+import { ToastContainer } from '@cincoders/cinnamon';
 import { env } from '../config/env';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 
@@ -17,6 +18,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       onSigninCallback={() => { window.history.replaceState({}, document.title, '/'); }}
     >
       {children}
+      <ToastContainer toastProps={{ position: 'top-right' }} />
     </AuthProvider>
     </ErrorBoundary>
   );
